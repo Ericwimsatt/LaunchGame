@@ -3,25 +3,35 @@ import { Image } from "expo-image";
 import { Redirect, useRouter } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/shared/primary-button";
 import { ScreenContainer } from "@/components/shared/screen-container";
 import { api } from "@/convex/_generated/api";
 import { formatCurrencyFromCents } from "@/lib/format";
 import { useSession } from "@/providers/session-provider";
+import { useToast } from "@/providers/toast-provider";
 
 const ENTRY_OPTIONS_CENTS = [5, 10, 25, 50, 100];
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user, setUser } = useSession();
+  const { isHydrated, user, setUser } = useSession();
+  const { showError, showSuccess } = useToast();
   const [sliderIndex, setSliderIndex] = useState(0);
   const launchGame = useMutation(api.users.launchGame);
   const refreshedUser = useQuery(api.users.getById, user ? { userId: user._id } : "skip");
 
   const displayUser = useMemo(() => refreshedUser ?? user, [refreshedUser, user]);
   const selectedEntryCents = ENTRY_OPTIONS_CENTS[sliderIndex] ?? ENTRY_OPTIONS_CENTS[0];
+
+  if (!isHydrated) {
+    return (
+      <ScreenContainer>
+        <ActivityIndicator />
+      </ScreenContainer>
+    );
+  }
 
   if (!displayUser) {
     return <Redirect href="/auth" />;
@@ -35,13 +45,14 @@ export default function HomeScreen() {
       });
 
       setUser(updatedUser);
+      showSuccess(`Launched game for ${formatCurrencyFromCents(selectedEntryCents)}.`);
       router.push({
         pathname: "/game",
         params: { entryAmountCents: String(selectedEntryCents) },
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to launch game.";
-      Alert.alert("Error", message);
+      showError(message);
     }
   };
 

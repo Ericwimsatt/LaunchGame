@@ -1,17 +1,26 @@
 import { Tabs, useRouter } from "expo-router";
 import React, { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 
 import { useSession } from "@/providers/session-provider";
 
 export default function TabLayout() {
   const router = useRouter();
-  const { user } = useSession();
+  const { isHydrated, user } = useSession();
 
   useEffect(() => {
-    if (!user) {
+    if (isHydrated && !user) {
       router.replace("/auth");
     }
-  }, [router, user]);
+  }, [isHydrated, router, user]);
+
+  if (!isHydrated) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
 
   if (!user) {
     return null;

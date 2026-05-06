@@ -1,15 +1,35 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { PrimaryButton } from "@/components/shared/primary-button";
 import { formatCurrencyFromCents } from "@/lib/format";
+import { launchUnityGameStub } from "@/lib/unity-launcher";
 import { useSession } from "@/providers/session-provider";
+import { useToast } from "@/providers/toast-provider";
 
 export default function GameScreen() {
   const router = useRouter();
   const { user } = useSession();
+  const { showInfo } = useToast();
   const params = useLocalSearchParams<{ entryAmountCents?: string }>();
   const entryAmountCents = Number(params.entryAmountCents ?? "0");
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    const launch = async () => {
+      const result = await launchUnityGameStub({
+        username: user.username,
+        entryAmountCents,
+      });
+      showInfo(result.reason);
+    };
+
+    void launch();
+  }, [entryAmountCents, showInfo, user]);
 
   if (!user) {
     return <Redirect href="/auth" />;

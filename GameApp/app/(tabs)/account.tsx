@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { Redirect } from "expo-router";
 import { useMemo, useState } from "react";
-import { Alert, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, StyleSheet, TextInput, View } from "react-native";
 
 import { LabeledValue } from "@/components/shared/labeled-value";
 import { PrimaryButton } from "@/components/shared/primary-button";
@@ -9,14 +9,24 @@ import { ScreenContainer } from "@/components/shared/screen-container";
 import { api } from "@/convex/_generated/api";
 import { formatCurrencyFromCents } from "@/lib/format";
 import { useSession } from "@/providers/session-provider";
+import { useToast } from "@/providers/toast-provider";
 
 export default function AccountScreen() {
-  const { user, setUser } = useSession();
+  const { isHydrated, user, setUser } = useSession();
+  const { showError, showInfo, showSuccess } = useToast();
   const [amountInput, setAmountInput] = useState("");
   const addFunds = useMutation(api.users.addFunds);
   const refreshedUser = useQuery(api.users.getById, user ? { userId: user._id } : "skip");
 
   const displayUser = useMemo(() => refreshedUser ?? user, [refreshedUser, user]);
+
+  if (!isHydrated) {
+    return (
+      <ScreenContainer>
+        <ActivityIndicator />
+      </ScreenContainer>
+    );
+  }
 
   if (!displayUser) {
     return <Redirect href="/auth" />;
@@ -25,7 +35,7 @@ export default function AccountScreen() {
   const handleAddFunds = async () => {
     const dollars = Number(amountInput);
     if (!Number.isFinite(dollars) || dollars <= 0) {
-      Alert.alert("Enter a valid amount");
+      showError("Enter a valid amount.");
       return;
     }
 
@@ -35,9 +45,10 @@ export default function AccountScreen() {
       const updatedUser = await addFunds({ userId: displayUser._id, amountCents });
       setUser(updatedUser);
       setAmountInput("");
+      showSuccess(`Added ${formatCurrencyFromCents(amountCents)} to your balance.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to add funds.";
-      Alert.alert("Error", message);
+      showError(message);
     }
   };
 
@@ -57,7 +68,13 @@ export default function AccountScreen() {
           style={styles.input}
         />
         <PrimaryButton label="Add Funds" onPress={handleAddFunds} />
-        <PrimaryButton label="Log Out" onPress={() => setUser(null)} />
+        <PrimaryButton
+          label="Log Out"
+          onPress={() => {
+            setUser(null);
+            showInfo("You have been logged out.");
+          }}
+        />
       </View>
     </ScreenContainer>
   );
